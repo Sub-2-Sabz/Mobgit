@@ -104,6 +104,26 @@ patch_text "$WORK/openssh-$OPENSSH/openbsd-compat/explicit_bzero.c" \
   'static void (* volatile ssh_bzero)(void *, size_t) = bzero;' \
   'static void *(* volatile ssh_memset)(void *, int, size_t) = memset;'
 patch_text "$WORK/openssh-$OPENSSH/openbsd-compat/explicit_bzero.c" 'ssh_bzero(p, n);' 'ssh_memset(p, 0, n);'
+# Android has no crypt(); only the SSH server's password login would use it.
+patch_text "$WORK/openssh-$OPENSSH/openbsd-compat/xcrypt.c" \
+  'crypted = crypt(password, salt);' \
+  'crypted = NULL;'
+# Android hides the resolver internals this file needs. It only serves VerifyHostKeyDNS,
+# which is off by default, so lookups simply report failure.
+cat > "$WORK/openssh-$OPENSSH/openbsd-compat/getrrsetbyname.c" <<'C'
+#include "includes.h"
+#include "getrrsetbyname.h"
+
+int getrrsetbyname(const char *hostname, unsigned int rdclass, unsigned int rdtype,
+    unsigned int flags, struct rrsetinfo **res)
+{
+	return ERRSET_FAIL;
+}
+
+void freerrset(struct rrsetinfo *rrset)
+{
+}
+C
 # The defines and configure answers below follow Termux's OpenSSH package for Android.
 (cd "$WORK/openssh-$OPENSSH"
  CPPFLAGS="-DHAVE_ATTRIBUTE__SENTINEL__=1 -DBROKEN_SETRESGID" LDFLAGS="$LDPAGE" CFLAGS="-Os" \
@@ -111,7 +131,7 @@ patch_text "$WORK/openssh-$OPENSSH/openbsd-compat/explicit_bzero.c" 'ssh_bzero(p
    --disable-strip --disable-libutil --disable-lastlog --disable-utmp --disable-utmpx --disable-wtmp \
    --disable-wtmpx --disable-pututline --disable-pututxline \
    ac_cv_func_bzero=yes ac_cv_search_getrrsetbyname=no ac_cv_member_struct_passwd_pw_gecos=no
- make -j"$JOBS" ssh ssh-keygen
+ make -k -j"$JOBS" ssh ssh-keygen # -k reports every error in one run
  cp ssh "$OUT/libssh_client.so"
  cp ssh-keygen "$OUT/libssh_keygen.so")
 
