@@ -13,6 +13,8 @@ data class Prefs(
     val autoUpdateCheck: Boolean = true,
     val githubClientId: String = "",
     val gitlabClientId: String = "",
+    val repoFolder: String = "", // blank means Storage.defaultFolder
+    val openedRepos: Set<String> = emptySet(), // repositories outside that folder
 )
 
 class Settings(context: Context) {
@@ -23,6 +25,7 @@ class Settings(context: Context) {
             store.getBoolean("dynamic", false), store.getInt("theme", 0),
             store.getBoolean("lock", false), store.getBoolean("autoUpdate", true),
             store.getString("ghClient", "")!!, store.getString("glClient", "")!!,
+            store.getString("repoFolder", "")!!, store.getStringSet("opened", emptySet())!!.toSet(),
         ),
     )
     val prefs = state.asStateFlow()
@@ -35,6 +38,7 @@ class Settings(context: Context) {
             .putBoolean("dynamic", p.dynamicColor).putInt("theme", p.themeMode)
             .putBoolean("lock", p.appLock).putBoolean("autoUpdate", p.autoUpdateCheck)
             .putString("ghClient", p.githubClientId).putString("glClient", p.gitlabClientId)
+            .putString("repoFolder", p.repoFolder).putStringSet("opened", p.openedRepos)
             .apply()
     }
 }

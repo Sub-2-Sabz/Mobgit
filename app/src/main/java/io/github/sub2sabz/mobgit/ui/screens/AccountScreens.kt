@@ -193,12 +193,19 @@ fun SettingsScreen(vm: AppViewModel) {
     fun switch(title: String, subtitle: String, value: Boolean, change: (Boolean) -> Unit) =
         Entry(title, subtitle, trailing = { Switch(value, change) })
 
+    val pickFolder = rememberFolderPicker(
+        onUnsupported = { vm.ask(Dialog.Message("Can't use that folder", "Pick one on internal storage or an SD card.")) },
+        onPicked = { dir -> settings.update { it.copy(repoFolder = dir.absolutePath) } },
+    )
+
     Page("Settings", vm::back) {
         ListBody {
             item {
                 SectionTitle("Who you are")
                 Entry("Name", prefs.name.ifBlank { "Used on your commits" }) { edit("Name", prefs.name) { v -> settings.update { it.copy(name = v) } } }
                 Entry("Email", prefs.email.ifBlank { "Used on your commits" }) { edit("Email", prefs.email) { v -> settings.update { it.copy(email = v) } } }
+                SectionTitle("Storage")
+                Entry("Repository folder", prefs.repoFolder.ifBlank { io.github.sub2sabz.mobgit.core.Storage.defaultFolder.path }) { pickFolder() }
                 SectionTitle("Look")
                 Entry("Theme", listOf("Follow system", "Light", "Dark")[prefs.themeMode]) {
                     settings.update { it.copy(themeMode = (it.themeMode + 1) % 3) }

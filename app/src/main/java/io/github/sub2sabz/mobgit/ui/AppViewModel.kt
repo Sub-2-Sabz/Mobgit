@@ -7,6 +7,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.sub2sabz.mobgit.MobgitApp
 import io.github.sub2sabz.mobgit.core.OpService
+import io.github.sub2sabz.mobgit.core.Storage
 import io.github.sub2sabz.mobgit.core.accounts.*
 import io.github.sub2sabz.mobgit.core.git.*
 import io.github.sub2sabz.mobgit.core.update.Update
@@ -78,7 +79,27 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun back() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
     fun ask(d: Dialog) { dialog = d }
     fun refreshRepos() {
-        repos = app.reposDir.listFiles()?.filter { it.isDirectory }?.sortedByDescending { it.lastModified() }.orEmpty()
+        val inFolder = app.reposDir.listFiles()?.filter { File(it, ".git").exists() }.orEmpty()
+        val opened = app.settings.prefs.value.openedRepos.map(::File).filter { File(it, ".git").exists() }
+        repos = (inFolder + opened).distinctBy { it.absolutePath }.sortedByDescending { it.lastModified() }
+    }
+
+    private fun requireStorage() {
+        check(Storage.hasAccess(app)) { "Allow file access first, from the home screen." }
+        check(app.reposDir.isDirectory || app.reposDir.mkdirs()) { "Can't create ${app.reposDir}. Pick another folder in Settings." }
+    }
+
+    /** Adds a repository that is already on the phone. */
+    fun openExisting(dir: File) = op("Opening") {
+        requireStorage()
+        check(File(dir, ".git").exists()) { "${dir.name} is not a git repository." }
+        app.settings.update { it.copy(openedRepos = it.openedRepos + dir.absolutePath) }
+        open(dir)
+    }
+
+    fun forget(dir: File) {
+        app.settings.update { it.copy(openedRepos = it.openedRepos - dir.absolutePath) }
+        refreshRepos()
     }
 
     fun open(dir: File) {
@@ -234,8 +255,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val url = RemoteUrl.parse(address) ?: error("That doesn't look like a repository address.")
             val name = folder.ifBlank { url.repoName }
             check(name.matches(Regex("[\\w.\\- ]+")) && name != "." && name != "..") { "Pick a simple folder name." }
+            requireStorage()
             val target = File(app.reposDir, name)
-            check(!target.exists()) { "A repository named $name already exists." }
+            check(!target.exists()) { "A folder named $name already exists." }
             val account = accountFor(url, accountId)
             val args = mutableListOf("clone", "--progress")
             if (branch.isNotBlank()) args += listOf("--branch", branch.trim())
@@ -262,6 +284,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun init(name: String) = op("Creating repository") {
         check(name.matches(Regex("[\\w.\\- ]+")) && name != "." && name != "..") { "Pick a simple folder name." }
+        requireStorage()
         val target = File(app.reposDir, name)
         check(target.mkdir()) { "A repository named $name already exists." }
         app.runner.run(target, listOf("init")).orThrow()

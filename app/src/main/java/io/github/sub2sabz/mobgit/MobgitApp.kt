@@ -2,6 +2,7 @@ package io.github.sub2sabz.mobgit
 
 import android.app.Application
 import io.github.sub2sabz.mobgit.core.Settings
+import io.github.sub2sabz.mobgit.core.Storage
 import io.github.sub2sabz.mobgit.core.accounts.AccountStore
 import io.github.sub2sabz.mobgit.core.accounts.Credentials
 import io.github.sub2sabz.mobgit.core.accounts.SshKeys
@@ -17,5 +18,7 @@ class MobgitApp : Application() {
     val sshKeys by lazy { SshKeys(runner) }
     val settings by lazy { Settings(this) }
     val updater by lazy { Updater(this) }
-    val reposDir by lazy { File(filesDir, "repos").apply { mkdirs() } }
+    /** Where new clones go. */
+    val reposDir: File
+        get() = settings.prefs.value.repoFolder.let { if (it.isBlank()) Storage.defaultFolder else File(it) }
 }

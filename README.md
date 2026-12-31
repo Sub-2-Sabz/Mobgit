@@ -40,6 +40,8 @@ Versions of the native tools are in `scripts/versions.env`.
 - 64-bit ARM phones only (`arm64-v8a`).
 - SSH keys are Ed25519 only.
 - No GPG signing (SSH signing works), Git LFS, or git's Perl/Tk tools (`send-email`, `add -p`, `gitk`).
-- Repositories live in the app's private storage. Use *Tools → Export as zip* to get files out.
+- Repositories are normal folders (`Mobgit` in internal storage by default), so Mobgit needs
+  *All files access*. Other apps with that access can change them, including their git settings.
+- Shared storage has no symlinks or executable bits.
 - Git hooks don't run.
 - Native source downloads use HTTPS but are not checksum-pinned.

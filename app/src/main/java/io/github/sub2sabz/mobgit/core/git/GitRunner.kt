@@ -83,6 +83,12 @@ class GitRunner(context: Context) {
             "protocol.ext.allow" to "never",
             "init.defaultBranch" to "main",
             "advice.detachedHead" to "false",
+            // Shared storage has no owners or permission bits, and other apps can write to it,
+            // so repository settings are not allowed to start programs through these.
+            "safe.directory" to "*",
+            "core.filemode" to "false",
+            "core.fsmonitor" to "false",
+            "core.hooksPath" to "/dev/null",
         ) + ctx.config
         pb.environment().apply {
             put("HOME", home.absolutePath)

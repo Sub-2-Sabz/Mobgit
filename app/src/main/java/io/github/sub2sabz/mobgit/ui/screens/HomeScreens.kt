@@ -17,7 +17,11 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun HomeScreen(vm: AppViewModel) {
-    LaunchedEffect(Unit) { vm.refreshRepos() }
+    val (granted, requestAccess) = rememberStorageAccess(onChange = vm::refreshRepos)
+    val pickRepo = rememberFolderPicker(
+        onUnsupported = { vm.ask(Dialog.Message("Can't use that folder", "Pick one on internal storage or an SD card.")) },
+        onPicked = vm::openExisting,
+    )
     Page(
         "Mobgit", null,
         actions = {
@@ -34,16 +38,31 @@ fun HomeScreen(vm: AppViewModel) {
                 )
             }
         }
+        if (!granted) {
+            Card(Modifier.fillMaxWidth().padding(16.dp)) {
+                Entry(
+                    "Let Mobgit use your files", "Repositories are saved as normal folders.", Icons.Rounded.FolderOpen,
+                    trailing = { Button(requestAccess) { Text("Allow") } },
+                )
+            }
+        }
         ListBody {
             if (vm.repos.isEmpty()) item {
                 Empty("A quiet house", "Clone a repository, or start a new one. It will live here.")
             }
-            items(vm.repos, key = { it.path }) { dir -> Entry(dir.name, icon = Icons.Rounded.Folder) { vm.open(dir) } }
+            items(vm.repos, key = { it.path }) { dir ->
+                val opened = dir.absolutePath in vm.app.settings.prefs.value.openedRepos
+                Entry(
+                    dir.name, dir.parent?.replace("/storage/emulated/0", "Internal storage"), Icons.Rounded.Folder,
+                    menu = if (opened) listOf(MenuAction("Remove from list") { vm.forget(dir) }) else emptyList(),
+                ) { vm.open(dir) }
+            }
             item {
                 TextButton(
                     { vm.ask(Dialog.Form("New repository", listOf(Field("Folder name")), confirm = "Create") { v, _ -> vm.init(v[0].trim()) }) },
                     Modifier.padding(horizontal = 8.dp),
                 ) { Text("Start an empty repository") }
+                TextButton(pickRepo, Modifier.padding(horizontal = 8.dp), enabled = granted) { Text("Open one already on this phone") }
             }
         }
     }
