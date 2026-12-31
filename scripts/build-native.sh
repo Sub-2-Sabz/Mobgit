@@ -47,6 +47,9 @@ fetch "https://curl.se/download/curl-$CURL.tar.xz"
  make -j"$JOBS" && make install)
 
 echo "== git $GIT"
+# git's Makefile runs its own build steps with SHELL_PATH, which is the Android path,
+# so that path has to exist on the build machine too.
+if [ ! -x /system/bin/sh ]; then sudo mkdir -p /system/bin; sudo ln -sf /bin/sh /system/bin/sh; fi
 fetch "https://www.kernel.org/pub/software/scm/git/git-$GIT.tar.xz"
 GITFLAGS=(
   CC="$CC" AR="$AR" STRIP="$STRIP" uname_S=Linux uname_M=aarch64 uname_O=Android uname_R=5.0
